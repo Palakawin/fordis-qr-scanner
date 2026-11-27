@@ -70,6 +70,11 @@ let scanner = null;
 let alreadySent = false;
 let cameraRunning = false;
 
+// Validación de lectura
+let previousCode = '';
+let consecutiveReads = 0;
+const REQUIRED_READS = 2;
+
 async function startScanner() {
 
   const status = document.getElementById('status');
@@ -91,9 +96,27 @@ async function startScanner() {
       async function(decodedText) {
 
         if (alreadySent) return;
-        alreadySent = true;
 
         const qr = String(decodedText).trim();
+
+        // Comprobar que la lectura coincide consecutivamente
+        if (qr === previousCode) {
+          consecutiveReads++;
+        } else {
+          previousCode = qr;
+          consecutiveReads = 1;
+        }
+
+        // Esperar dos lecturas idénticas
+        if (consecutiveReads < REQUIRED_READS) {
+          status.innerText = 'Comprobando código...';
+          return;
+        }
+
+        // Código confirmado
+        alreadySent = true;
+
+        status.innerText = 'Código confirmado';
 
         try {
           if (cameraRunning) {
