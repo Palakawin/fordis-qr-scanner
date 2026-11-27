@@ -5,27 +5,159 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Fordis - Lector QR</title>
 <script src="https://unpkg.com/html5-qrcode"></script>
+
 <style>
-body{font-family:Arial,sans-serif;background:#f1f3f5;margin:0;padding:20px;text-align:center;color:#222}
-.container{max-width:500px;margin:auto;background:white;padding:20px;border-radius:15px;box-shadow:0 3px 12px rgba(0,0,0,.1)}
-h2{margin-top:5px}#reader{width:100%;margin:20px auto}button{padding:15px;font-size:17px;border:0;border-radius:10px;width:100%;margin:8px 0;cursor:pointer}#startBtn{background:#198754;color:white}#stopBtn{background:#dc3545;color:white}#result{margin-top:20px;padding:15px;background:#e9f7ef;border-radius:10px;font-size:20px;font-weight:bold;word-break:break-all}#status{color:#666;margin-top:10px}
+* {
+  box-sizing: border-box;
+}
+
+body {
+  font-family: Arial, sans-serif;
+  background: #111;
+  margin: 0;
+  padding: 10px;
+  text-align: center;
+  color: #fff;
+}
+
+.container {
+  width: 100%;
+  max-width: 300px;
+  margin: auto;
+  background: #222;
+  padding: 12px;
+  border-radius: 14px;
+}
+
+h2 {
+  font-size: 18px;
+  margin: 4px 0 10px;
+}
+
+#reader {
+  width: 100%;
+  max-width: 220px;
+  margin: 8px auto;
+  overflow: hidden;
+  border-radius: 10px;
+}
+
+#status {
+  color: #ddd;
+  margin-top: 8px;
+  font-size: 14px;
+}
+
+#error {
+  color: #ff7777;
+  font-size: 13px;
+  margin-top: 8px;
+}
 </style>
 </head>
+
 <body>
+
 <div class="container">
-<h2>📷 Lector QR Fordis</h2>
-<p>Enfoca el código QR de la pulsera.</p>
-<button id="startBtn" onclick="startScanner()">ACTIVAR CÁMARA</button>
-<button id="stopBtn" onclick="stopScanner()">DETENER CÁMARA</button>
-<div id="reader"></div>
-<div id="result">Código leído: ninguno</div>
-<div id="status">Cámara sin iniciar</div>
+  <h2>Fordis · Escáner</h2>
+  <div id="reader"></div>
+  <div id="status">Iniciando cámara...</div>
+  <div id="error"></div>
 </div>
+
 <script>
-let scanner=null,cameraRunning=false,alreadySent=false;
-async function startScanner(){if(cameraRunning)return;document.getElementById('status').innerText='Solicitando acceso a la cámara...';scanner=new Html5Qrcode('reader');try{await scanner.start({facingMode:'environment'},{fps:10,qrbox:{width:250,height:250}},function(decodedText){if(alreadySent)return;alreadySent=true;const qr=String(decodedText).trim();document.getElementById('result').innerText='Código leído: '+qr;document.getElementById('status').innerText='QR detectado correctamente';sendToFordis(qr);},function(errorMessage){});cameraRunning=true;document.getElementById('status').innerText='Cámara activa. Enfoca el código QR.';}catch(error){document.getElementById('status').innerText='ERROR DE CÁMARA: '+error;console.error(error);}}
-function sendToFordis(qr){if(window.opener&&!window.opener.closed){window.opener.postMessage({type:'FORDIS_QR_RESULT',qr:qr},'*');document.getElementById('status').innerText='QR enviado a Fordis. Puedes cerrar esta ventana.';}else{document.getElementById('status').innerText='QR leído. No se detectó Fordis abierto; copia el código manualmente.';}}
-async function stopScanner(){if(scanner&&cameraRunning){await scanner.stop();scanner.clear();cameraRunning=false;document.getElementById('status').innerText='Cámara detenida';}}
+let scanner = null;
+let alreadySent = false;
+let cameraRunning = false;
+
+async function startScanner() {
+
+  const status = document.getElementById('status');
+  const errorBox = document.getElementById('error');
+
+  status.innerText = 'Activando cámara...';
+
+  scanner = new Html5Qrcode('reader');
+
+  try {
+
+    await scanner.start(
+      { facingMode: 'environment' },
+      {
+        fps: 10,
+        qrbox: { width: 160, height: 160 }
+      },
+
+      async function(decodedText) {
+
+        if (alreadySent) return;
+        alreadySent = true;
+
+        const qr = String(decodedText).trim();
+
+        try {
+          if (cameraRunning) {
+            await scanner.stop();
+            cameraRunning = false;
+          }
+        } catch (e) {
+          console.error('Error deteniendo cámara:', e);
+        }
+
+        try {
+          scanner.clear();
+        } catch (e) {}
+
+        sendToFordis(qr);
+
+      },
+
+      function(errorMessage) {}
+
+    );
+
+    cameraRunning = true;
+    status.innerText = 'Buscando código...';
+
+  } catch (error) {
+
+    status.innerText = 'No se ha podido activar la cámara';
+    errorBox.innerText = String(error);
+
+    console.error(error);
+
+  }
+}
+
+function sendToFordis(qr) {
+
+  if (window.opener && !window.opener.closed) {
+
+    window.opener.postMessage(
+      {
+        type: 'FORDIS_QR_RESULT',
+        qr: qr
+      },
+      '*'
+    );
+
+    window.close();
+
+  } else {
+
+    document.getElementById('status').innerText =
+      'No se ha encontrado la aplicación Fordis de origen';
+
+    document.getElementById('error').innerText =
+      'Cierra esta ventana y vuelve a abrir el escáner desde Fordis.';
+
+  }
+}
+
+window.addEventListener('load', function() {
+  startScanner();
+});
 </script>
+
 </body>
 </html>
